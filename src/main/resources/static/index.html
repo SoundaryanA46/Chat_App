@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Chat App</title>
+    <!-- Include SockJS and STOMP JavaScript libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; }
+        #chat {
+            width: 500px;
+            height: 300px;
+            margin: 20px auto;
+            border: 1px solid #ccc;
+            padding: 10px;
+            overflow-y: scroll;
+            text-align: left;
+        }
+        input { margin: 5px; padding: 5px; }
+    </style>
+</head>
+<body>
+
+<h2>Chat App</h2>
+<div id="chat"></div>
+
+<div>
+    <input type="text" id="sender" placeholder="Your name" />
+    <input type="text" id="message" placeholder="Type your message" />
+    <button onclick="sendMessage()">Send</button>
+</div>
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+        // If the HTML is served by Spring Boot, using a relative path is fine
+        const socket = new SockJS("/chat");
+        stompClient = Stomp.over(socket);
+        stompClient.connect({}, function(frame) {
+            console.log("Connected: " + frame);
+            
+            // Subscribe to receive messages on /topic/messages
+            stompClient.subscribe("/topic/messages", function(messageOutput) {
+                const message = JSON.parse(messageOutput.body);
+                showMessage(message);
+            });
+        }, function(error) {
+            console.log("WebSocket error: " + error);
+        });
+    }
+
+    // Send a message over the STOMP client
+    function sendMessage() {
+        const sender = document.getElementById("sender").value;
+        const content = document.getElementById("message").value;
+        
+        if (sender && content) {
+            console.log("Sending message: ", sender, content);
+            stompClient.send("/app/send", {}, JSON.stringify({
+                sender: sender,
+                content: content
+            }));
+            document.getElementById("message").value = "";
+        } else {
+            alert("Please enter both your name and message.");
+        }
+    }
+
+    // Show the received message in the chat div
+    function showMessage(message) {
+        const chat = document.getElementById("chat");
+        const messageElement = document.createElement("div");
+        messageElement.innerHTML = `<strong>${message.sender}</strong>: ${message.content} <small>[${message.timestamp}]</small>`;
+        chat.appendChild(messageElement);
+    }
+
+    // Connect when the page loads
+    connect();
+</script>
+
+</body>
+</html>
